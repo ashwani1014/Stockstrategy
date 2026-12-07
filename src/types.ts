@@ -36,11 +36,12 @@ export interface StrategyRule {
 export interface Strategy {
   id: string;
   name: string;
+  description?: string;
   timeframe: string;
   logic: 'AND' | 'OR';
   indicatorsSummary: string;
   rules: StrategyRule[];
-  status: 'Active' | 'Paused';
+  status: 'Active' | 'Draft' | 'Paused';
   winRate: number;
   createdAt: string;
 }
@@ -65,8 +66,10 @@ export type PageId =
   | 'overview'
   | 'stocks'
   | 'scanner'
+  | 'indicators'
   | 'strategies'
   | 'watchlists'
+  | 'published-strategies'
   | 'settings'
   | 'user-watchlists'
   | 'user-stock-detail';
