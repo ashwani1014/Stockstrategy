@@ -1,13 +1,14 @@
 import { IndicatorSettings, Strategy, Watchlist } from '../types';
 
-const STRATEGIES_KEY = 'stockstrategy_demo_strategies_v1';
-const WATCHLISTS_KEY = 'stockstrategy_demo_watchlists_v1';
-const SETTINGS_KEY = 'stockstrategy_demo_settings_v1';
+const STRATEGIES_KEY = 'stockstrategy_demo_strategies_v2';
+const WATCHLISTS_KEY = 'stockstrategy_demo_watchlists_v2';
+const SETTINGS_KEY = 'stockstrategy_demo_settings_v2';
 
 export const DEFAULT_STRATEGIES: Strategy[] = [
   {
     id: 'strat-1',
-    name: 'EMA + Supertrend Buy Strategy',
+    name: 'EMA + Supertrend Bullish Strategy',
+    description: 'Identifies strong uptrending equities with aligned short-to-medium EMAs and Supertrend BUY confirmation.',
     timeframe: '1 Day',
     logic: 'AND',
     indicatorsSummary: 'EMA 9, 20, 50 + Supertrend',
@@ -22,7 +23,8 @@ export const DEFAULT_STRATEGIES: Strategy[] = [
   },
   {
     id: 'strat-2',
-    name: 'Breakout Strategy',
+    name: 'Momentum Breakout',
+    description: 'Captures intraday and swing breakouts above key moving averages.',
     timeframe: '1 Hour',
     logic: 'AND',
     indicatorsSummary: 'EMA 20 + Supertrend',
@@ -36,7 +38,23 @@ export const DEFAULT_STRATEGIES: Strategy[] = [
   },
   {
     id: 'strat-3',
+    name: 'Trend Reversal',
+    description: 'Detects early trend reversals when fast EMA crosses above slow EMA.',
+    timeframe: '1 Day',
+    logic: 'AND',
+    indicatorsSummary: 'EMA 9, 50 + Supertrend',
+    rules: [
+      { left: 'EMA 9', operator: '>', right: 'EMA 50' },
+      { left: 'Supertrend (10, 3)', operator: '=', right: 'BUY' },
+    ],
+    status: 'Active',
+    winRate: 63.4,
+    createdAt: 'Yesterday',
+  },
+  {
+    id: 'strat-4',
     name: 'Golden Cross 50/200',
+    description: 'Long-term institutional trend confirmation using 50 and 200 EMA crossover.',
     timeframe: '1 Day',
     logic: 'AND',
     indicatorsSummary: 'EMA 50, 200',
@@ -51,20 +69,38 @@ export const DEFAULT_WATCHLISTS: Watchlist[] = [
   {
     id: 'wl-1',
     name: 'EMA + Supertrend Strategy',
-    strategyName: 'EMA + Supertrend Buy (1D)',
+    strategyName: 'EMA + Supertrend Bullish Strategy',
     timeframe: 'Daily',
     published: true,
-    updatedAt: 'Today',
+    updatedAt: 'Today, 15:30 IST',
     symbols: ['RELIANCE', 'INFY', 'HDFCBANK', 'ICICIBANK', 'TATAMOTORS'],
   },
   {
     id: 'wl-2',
-    name: 'Breakout Strategy',
-    strategyName: 'Breakout 1H',
+    name: 'Momentum Breakout',
+    strategyName: 'Momentum Breakout',
     timeframe: '1 Hour',
     published: true,
-    updatedAt: 'Today',
+    updatedAt: 'Today, 14:15 IST',
     symbols: ['SBIN', 'BHARTIARTL', 'LT', 'SUNPHARMA'],
+  },
+  {
+    id: 'wl-3',
+    name: 'Trend Reversal',
+    strategyName: 'Trend Reversal',
+    timeframe: 'Daily',
+    published: true,
+    updatedAt: 'Yesterday',
+    symbols: ['WIPRO', 'ITC', 'RELIANCE'],
+  },
+  {
+    id: 'wl-4',
+    name: 'Volume Breakout',
+    strategyName: 'Golden Cross 50/200',
+    timeframe: 'Daily',
+    published: false,
+    updatedAt: 'Yesterday',
+    symbols: ['INFY', 'HDFCBANK', 'LT'],
   },
 ];
 
