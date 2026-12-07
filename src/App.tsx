@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Toast from './components/Toast';
 import { getStockUniverse } from './data/stockUniverse';
 import OverviewPage from './pages/OverviewPage';
+import PublishedStrategiesPage from './pages/PublishedStrategiesPage';
 import ScannerPage from './pages/ScannerPage';
 import SettingsPage from './pages/SettingsPage';
 import StockDetailPage from './pages/StockDetailPage';
@@ -21,10 +22,12 @@ import {
 
 const ADMIN_NAV: { id: PageId; label: string; icon: string }[] = [
   { id: 'overview', label: 'Overview', icon: 'grid_view' },
-  { id: 'stocks', label: 'Stocks', icon: 'candlestick_chart' },
-  { id: 'scanner', label: 'Scanner', icon: 'filter_alt' },
-  { id: 'strategies', label: 'Strategies', icon: 'tune' },
+  { id: 'stocks', label: 'Stock Universe', icon: 'candlestick_chart' },
+  { id: 'scanner', label: 'Stock Scanner', icon: 'filter_alt' },
+  { id: 'indicators', label: 'Indicators', icon: 'ssid_chart' },
+  { id: 'strategies', label: 'Strategy Builder', icon: 'tune' },
   { id: 'watchlists', label: 'Watchlists', icon: 'bookmark' },
+  { id: 'published-strategies', label: 'Published Strategies', icon: 'verified' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
@@ -38,6 +41,8 @@ export default function App() {
   const [isDark, setIsDark] = useState(false);
   const [activePage, setActivePage] = useState<PageId>('overview');
   const [selectedSymbol, setSelectedSymbol] = useState('RELIANCE');
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [showNotifications, setShowNotifications] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const stocks = useMemo(() => getStockUniverse(), []);
@@ -56,6 +61,14 @@ export default function App() {
     () => stocks.filter((s) => s.ema9 > s.ema20 && s.ema20 > s.ema50 && s.supertrend === 'BUY').length,
     [stocks]
   );
+
+  const searchResults = useMemo(() => {
+    const q = globalSearch.trim().toUpperCase();
+    if (!q) return [];
+    return stocks
+      .filter((s) => s.symbol.includes(q) || s.company.toUpperCase().includes(q))
+      .slice(0, 6);
+  }, [globalSearch, stocks]);
 
   const isUserView = activePage.startsWith('user-');
 
@@ -87,17 +100,20 @@ export default function App() {
       case 'overview':
         return { title: 'Overview', subtitle: 'Simulated EOD Data · NSE / BSE', docTitle: 'Overview — StockStrategy' };
       case 'stocks':
-        return { title: 'Stock Universe', subtitle: '5,000 Simulated Equities', docTitle: 'Stocks — StockStrategy' };
+        return { title: 'Stock Universe', subtitle: '5,000 Simulated Equities', docTitle: 'Stock Universe — StockStrategy' };
       case 'scanner':
-        return { title: 'Stock Scanner', subtitle: 'Simulated Market Scan', docTitle: 'Scanner — StockStrategy' };
+        return { title: 'Stock Scanner', subtitle: 'Simulated Market Scan', docTitle: 'Stock Scanner — StockStrategy' };
+      case 'indicators':
+      case 'settings':
+        return { title: 'Indicators & Settings', subtitle: 'EMA & Supertrend', docTitle: 'Indicators — StockStrategy' };
       case 'strategies':
-        return { title: 'Strategy Builder', subtitle: 'LocalStorage Persisted', docTitle: 'Strategies — StockStrategy' };
+        return { title: 'Strategy Builder', subtitle: 'LocalStorage Persisted', docTitle: 'Strategy Builder — StockStrategy' };
       case 'watchlists':
         return { title: 'Watchlists', subtitle: 'Publish to User View', docTitle: 'Watchlists — StockStrategy' };
-      case 'settings':
-        return { title: 'Indicator Settings', subtitle: 'EMA & Supertrend', docTitle: 'Settings — StockStrategy' };
+      case 'published-strategies':
+        return { title: 'Published Strategies', subtitle: 'Active Rulesets', docTitle: 'Published Strategies — StockStrategy' };
       case 'user-watchlists':
-        return { title: 'Published Watchlists', subtitle: 'Read-Only', isPill: true, docTitle: 'User Watchlists — StockStrategy' };
+        return { title: 'User Dashboard', subtitle: 'Read-Only', isPill: true, docTitle: 'User Dashboard — StockStrategy' };
       case 'user-stock-detail':
         return {
           title: `${selectedStock.symbol} · ${selectedStock.company}`,
@@ -113,6 +129,7 @@ export default function App() {
 
   function handleOpenStock(symbol: string) {
     setSelectedSymbol(symbol);
+    setGlobalSearch('');
     setActivePage('user-stock-detail');
   }
 
@@ -154,7 +171,7 @@ export default function App() {
     const newWl: Watchlist = {
       id: `wl-${Date.now()}`,
       name: `Custom Watchlist ${watchlists.length + 1}`,
-      strategyName: strategies[0]?.name ?? 'EMA + Supertrend Buy',
+      strategyName: strategies[0]?.name ?? 'EMA + Supertrend Bullish Strategy',
       timeframe: 'Daily',
       published: false,
       updatedAt: 'Just now',
@@ -167,24 +184,29 @@ export default function App() {
   return (
     <div className="min-h-screen flex bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
       {/* Clean Left Sidebar */}
-      <aside className="w-56 shrink-0 bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline min-h-screen flex flex-col justify-between">
+      <aside className="w-60 shrink-0 bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline min-h-screen flex flex-col justify-between">
         <div className="p-4 flex flex-col gap-6">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded bg-primary flex items-center justify-center text-on-primary">
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">show_chart</span>
+          <div className="flex flex-col gap-1 px-1">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded bg-primary flex items-center justify-center text-on-primary">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">show_chart</span>
+                </div>
+                <span className="font-title text-title-md">StockStrategy</span>
               </div>
-              <span className="font-title text-title-md">StockStrategy</span>
+              <span
+                className={
+                  isUserView
+                    ? 'font-label text-label-sm px-1.5 py-0.5 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                    : 'font-label text-label-sm px-1.5 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                }
+              >
+                {isUserView ? 'User' : 'Admin'}
+              </span>
             </div>
-            {isUserView ? (
-              <span className="font-label text-label-sm px-1.5 py-0.5 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                User
-              </span>
-            ) : (
-              <span className="font-label text-label-sm px-1.5 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
-                Admin
-              </span>
-            )}
+            <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant leading-tight">
+              Smarter Market Analysis. Structured Trading Strategies.
+            </p>
           </div>
 
           <nav aria-label={isUserView ? 'User navigation' : 'Admin navigation'} className="flex flex-col gap-1">
@@ -210,26 +232,26 @@ export default function App() {
           </nav>
         </div>
 
+        {/* Demo Role Switcher */}
         <div className="p-4 border-t border-light-outline dark:border-dark-outline flex flex-col gap-2">
-          {isUserView && (
-            <p className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Read-only research view.
-            </p>
-          )}
+          <span className="text-[11px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant font-semibold">
+            Demo Role Switcher
+          </span>
           <button
             type="button"
             onClick={() => setActivePage(isUserView ? 'overview' : 'user-watchlists')}
             className="flex items-center justify-between px-3 py-2 rounded border border-light-outline dark:border-dark-outline text-label-sm font-label hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high cursor-pointer"
           >
-            <span>{isUserView ? 'Admin View' : 'User View'}</span>
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
+            <span>Switch to {isUserView ? 'Admin View' : 'User View'}</span>
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">swap_horiz</span>
           </button>
         </div>
       </aside>
 
       {/* Main Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline px-6 flex items-center justify-between gap-4">
+        {/* Top Navigation */}
+        <header className="h-14 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline px-6 flex items-center justify-between gap-4 relative">
           <div className="flex items-center gap-3 min-w-0">
             {activePage === 'user-stock-detail' && (
               <button
@@ -264,13 +286,78 @@ export default function App() {
                   {pageMeta.subtitle}
                 </span>
               ) : (
-                <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                <span className="hidden md:inline font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
                   {pageMeta.subtitle}
                 </span>
               ))}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Global Search */}
+            <div className="relative hidden sm:block">
+              <input
+                type="search"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Search NSE/BSE stock..."
+                aria-label="Global stock search"
+                className="w-48 lg:w-56 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-body-sm px-2.5 py-1.5"
+              />
+              {searchResults.length > 0 && (
+                <div className="absolute right-0 mt-1 w-64 rounded-lg border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-md z-40 divide-y divide-light-outline dark:divide-dark-outline">
+                  {searchResults.map((s) => (
+                    <button
+                      key={s.symbol}
+                      type="button"
+                      onClick={() => handleOpenStock(s.symbol)}
+                      className="w-full px-3 py-2 text-left flex items-center justify-between hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high cursor-pointer"
+                    >
+                      <span className="font-medium text-body-sm">{s.symbol}</span>
+                      <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {s.exchange}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Market Status */}
+            <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-light-bullish-container/60 dark:bg-dark-bullish-container/60 text-light-on-bullish-container dark:text-dark-on-bullish-container text-label-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-light-bullish dark:bg-dark-bullish" />
+              Simulated EOD
+            </span>
+
+            {/* Notifications */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowNotifications((p) => !p)}
+                aria-label="Notifications"
+                className="p-1.5 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+              </button>
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-72 rounded-lg border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container shadow-md p-3 z-40 flex flex-col gap-2 text-body-sm">
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>Notifications</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowNotifications(false)}
+                      className="text-label-sm text-primary cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <p className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Simulated EOD scan completed: {matchingCount} stocks matched EMA + Supertrend.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Theme Switcher */}
             <button
               type="button"
               onClick={() => setIsDark((prev) => !prev)}
@@ -293,16 +380,6 @@ export default function App() {
               </button>
             )}
 
-            {activePage === 'stocks' && (
-              <button
-                type="button"
-                onClick={() => notify('Simulated 5,000-stock NSE/BSE universe loaded.')}
-                className="px-3.5 py-1.5 rounded bg-primary text-on-primary text-label-lg font-label hover:bg-primary/90 cursor-pointer"
-              >
-                Import Stocks
-              </button>
-            )}
-
             {activePage === 'watchlists' && (
               <button
                 type="button"
@@ -313,7 +390,7 @@ export default function App() {
               </button>
             )}
 
-            {activePage === 'settings' && (
+            {(activePage === 'settings' || activePage === 'indicators') && (
               <button
                 type="button"
                 onClick={() => notify('Indicator settings saved to localStorage.')}
@@ -327,11 +404,12 @@ export default function App() {
 
         {activePage === 'overview' && (
           <OverviewPage
-            totalStocks={stocks.length}
+            stocks={stocks}
             strategies={strategies}
             watchlists={watchlists}
             matchingCount={matchingCount}
             onNavigate={setActivePage}
+            onOpenStock={handleOpenStock}
           />
         )}
         {activePage === 'stocks' && <StocksPage stocks={stocks} onOpenStock={handleOpenStock} />}
@@ -340,6 +418,7 @@ export default function App() {
             stocks={stocks}
             strategies={strategies}
             onOpenStock={handleOpenStock}
+            onNavigate={setActivePage}
             onNotify={notify}
           />
         )}
@@ -362,7 +441,13 @@ export default function App() {
             onNotify={notify}
           />
         )}
-        {activePage === 'settings' && (
+        {activePage === 'published-strategies' && (
+          <PublishedStrategiesPage
+            strategies={strategies}
+            onRunInScanner={() => setActivePage('scanner')}
+          />
+        )}
+        {(activePage === 'settings' || activePage === 'indicators') && (
           <SettingsPage settings={indicatorSettings} onChangeSettings={setIndicatorSettings} />
         )}
         {activePage === 'user-watchlists' && (
