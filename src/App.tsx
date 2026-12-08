@@ -39,6 +39,7 @@ const USER_NAV: { id: PageId; label: string; icon: string }[] = [
 
 export default function App() {
   const [isDark, setIsDark] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activePage, setActivePage] = useState<PageId>('overview');
   const [selectedSymbol, setSelectedSymbol] = useState('RELIANCE');
   const [globalSearch, setGlobalSearch] = useState('');
@@ -130,7 +131,13 @@ export default function App() {
   function handleOpenStock(symbol: string) {
     setSelectedSymbol(symbol);
     setGlobalSearch('');
+    setMobileMenuOpen(false);
     setActivePage('user-stock-detail');
+  }
+
+  function handleSelectPage(page: PageId) {
+    setActivePage(page);
+    setMobileMenuOpen(false);
   }
 
   function handleSaveStrategy(strategy: Strategy) {
@@ -183,8 +190,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
-      {/* Clean Left Sidebar */}
-      <aside className="w-60 shrink-0 bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline min-h-screen flex flex-col justify-between">
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Responsive Left Sidebar (Drawer on mobile, fixed on lg+) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 lg:static lg:w-60 shrink-0 bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline min-h-screen flex flex-col justify-between transition-transform duration-200 ease-out ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
         <div className="p-4 flex flex-col gap-6">
           <div className="flex flex-col gap-1 px-1">
             <div className="flex items-center justify-between gap-2">
@@ -194,15 +214,25 @@ export default function App() {
                 </div>
                 <span className="font-title text-title-md">StockStrategy</span>
               </div>
-              <span
-                className={
-                  isUserView
-                    ? 'font-label text-label-sm px-1.5 py-0.5 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                    : 'font-label text-label-sm px-1.5 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
-                }
-              >
-                {isUserView ? 'User' : 'Admin'}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={
+                    isUserView
+                      ? 'font-label text-label-sm px-1.5 py-0.5 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                      : 'font-label text-label-sm px-1.5 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                  }
+                >
+                  {isUserView ? 'User' : 'Admin'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="lg:hidden p-1 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                </button>
+              </div>
             </div>
             <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant leading-tight">
               Smarter Market Analysis. Structured Trading Strategies.
@@ -217,7 +247,7 @@ export default function App() {
                 <button
                   key={`${item.id}-${item.label}`}
                   type="button"
-                  onClick={() => setActivePage(item.id)}
+                  onClick={() => handleSelectPage(item.id)}
                   className={
                     isActive
                       ? 'flex items-center gap-2.5 px-3 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-left cursor-pointer'
@@ -239,7 +269,7 @@ export default function App() {
           </span>
           <button
             type="button"
-            onClick={() => setActivePage(isUserView ? 'overview' : 'user-watchlists')}
+            onClick={() => handleSelectPage(isUserView ? 'overview' : 'user-watchlists')}
             className="flex items-center justify-between px-3 py-2 rounded border border-light-outline dark:border-dark-outline text-label-sm font-label hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high cursor-pointer"
           >
             <span>Switch to {isUserView ? 'Admin View' : 'User View'}</span>
@@ -251,8 +281,16 @@ export default function App() {
       {/* Main Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Navigation */}
-        <header className="h-14 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline px-6 flex items-center justify-between gap-4 relative">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-14 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline px-4 sm:px-6 flex items-center justify-between gap-3 relative">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden p-1.5 rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface cursor-pointer shrink-0"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+            </button>
             {activePage === 'user-stock-detail' && (
               <button
                 type="button"
