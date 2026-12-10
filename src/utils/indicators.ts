@@ -81,6 +81,66 @@ export function calculateSupertrend(
 }
 
 /**
+ * Pine Script #2: MACD + EMA Cross (Fast=20, Slow=50, Direction=200, MACD 12/26/9)
+ */
+export function calculateEMACross(closes: number[]): {
+  ema7: number;
+  ema21: number;
+  ema50: number;
+  ema200: number;
+  cross01: 'Bullish' | 'Bearish';
+  cross02: 'Bullish' | 'Bearish';
+} {
+  const e12 = calculateEMA(closes, 12);
+  const e20 = calculateEMA(closes, 20);
+  const e26 = calculateEMA(closes, 26);
+  const e50 = calculateEMA(closes, 50);
+  const e200 = calculateEMA(closes, 200);
+
+  const macdSeries = closes.map((_, i) => (e12[i] ?? 0) - (e26[i] ?? 0));
+  const signalSeries = calculateEMA(macdSeries, 9);
+
+  const last = closes.length - 1;
+  const ema20 = e20[last] ?? 0;
+  const ema50 = e50[last] ?? 0;
+  const ema200 = e200[last] ?? 0;
+  const macd = macdSeries[last] ?? 0;
+  const signal = signalSeries[last] ?? 0;
+
+  return {
+    ema7: e12[last] ?? 0,
+    ema21: ema20,
+    ema50,
+    ema200,
+    cross01: ema20 > ema50 && macd > signal ? 'Bullish' : 'Bearish',
+    cross02: (closes[last] ?? 0) > ema200 ? 'Bullish' : 'Bearish',
+  };
+}
+
+/**
+ * Pine Script #3: 3MA Alignment Ribbon (Fast=50, Med=100, Slow=200)
+ */
+export function calculate3MARibbon(
+  closes: number[],
+  fastLen = 50,
+  medLen = 100,
+  slowLen = 200
+): 'Bullish' | 'Bearish' | 'Neutral' {
+  const fast = calculateEMA(closes, fastLen);
+  const med = calculateEMA(closes, medLen);
+  const slow = calculateEMA(closes, slowLen);
+
+  const last = closes.length - 1;
+  const f = fast[last] ?? 0;
+  const m = med[last] ?? 0;
+  const s = slow[last] ?? 0;
+
+  if (f > m && m > s) return 'Bullish';
+  if (f < m && m < s) return 'Bearish';
+  return 'Neutral';
+}
+
+/**
  * Generates deterministic simulated OHLC bars for any stock symbol.
  */
 export function generateSimulatedOHLC(basePrice: number, count = 40, seed = 1): OHLCBar[] {
