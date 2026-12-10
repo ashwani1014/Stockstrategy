@@ -2,15 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Toast from './components/Toast';
 import { getStockUniverse } from './data/stockUniverse';
 import OverviewPage from './pages/OverviewPage';
-import PublishedStrategiesPage from './pages/PublishedStrategiesPage';
 import ScannerPage from './pages/ScannerPage';
-import SettingsPage from './pages/SettingsPage';
 import StockDetailPage from './pages/StockDetailPage';
-import StocksPage from './pages/StocksPage';
-import StrategiesPage from './pages/StrategiesPage';
 import UserWatchlistsPage from './pages/UserWatchlistsPage';
-import WatchlistsPage from './pages/WatchlistsPage';
-import { IndicatorSettings, PageId, Strategy, Watchlist } from './types';
+import { IndicatorSettings, MarketCapFilter, PageId, Strategy, Watchlist } from './types';
 import {
   loadIndicatorSettings,
   loadStrategies,
@@ -22,13 +17,7 @@ import {
 
 const ADMIN_NAV: { id: PageId; label: string; icon: string }[] = [
   { id: 'overview', label: 'Overview', icon: 'grid_view' },
-  { id: 'stocks', label: 'Stock Universe', icon: 'candlestick_chart' },
   { id: 'scanner', label: 'Stock Scanner', icon: 'filter_alt' },
-  { id: 'indicators', label: 'Indicators', icon: 'ssid_chart' },
-  { id: 'strategies', label: 'Strategy Builder', icon: 'tune' },
-  { id: 'watchlists', label: 'Watchlists', icon: 'bookmark' },
-  { id: 'published-strategies', label: 'Published Strategies', icon: 'verified' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 const USER_NAV: { id: PageId; label: string; icon: string }[] = [
@@ -42,6 +31,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activePage, setActivePage] = useState<PageId>('overview');
   const [selectedSymbol, setSelectedSymbol] = useState('RELIANCE');
+  const [scannerCapFilter, setScannerCapFilter] = useState<MarketCapFilter>('ALL');
   const [globalSearch, setGlobalSearch] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -104,15 +94,6 @@ export default function App() {
         return { title: 'Stock Universe', subtitle: '5,000 Simulated Equities', docTitle: 'Stock Universe — StockStrategy' };
       case 'scanner':
         return { title: 'Stock Scanner', subtitle: 'Simulated Market Scan', docTitle: 'Stock Scanner — StockStrategy' };
-      case 'indicators':
-      case 'settings':
-        return { title: 'Indicators & Settings', subtitle: 'EMA & Supertrend', docTitle: 'Indicators — StockStrategy' };
-      case 'strategies':
-        return { title: 'Strategy Builder', subtitle: 'LocalStorage Persisted', docTitle: 'Strategy Builder — StockStrategy' };
-      case 'watchlists':
-        return { title: 'Watchlists', subtitle: 'Publish to User View', docTitle: 'Watchlists — StockStrategy' };
-      case 'published-strategies':
-        return { title: 'Published Strategies', subtitle: 'Active Rulesets', docTitle: 'Published Strategies — StockStrategy' };
       case 'user-watchlists':
         return { title: 'User Dashboard', subtitle: 'Read-Only', isPill: true, docTitle: 'User Dashboard — StockStrategy' };
       case 'user-stock-detail':
@@ -121,6 +102,8 @@ export default function App() {
           subtitle: null,
           docTitle: `${selectedStock.symbol} — StockStrategy`,
         };
+      default:
+        return { title: 'Overview', subtitle: 'Simulated EOD Data · NSE / BSE', docTitle: 'Overview — StockStrategy' };
     }
   }, [activePage, selectedStock]);
 
@@ -201,9 +184,8 @@ export default function App() {
 
       {/* Responsive Left Sidebar (Drawer on mobile, fixed on lg+) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 lg:static lg:w-60 shrink-0 bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline min-h-screen flex flex-col justify-between transition-transform duration-200 ease-out ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 w-64 lg:static lg:w-60 shrink-0 bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline min-h-screen flex flex-col justify-between transition-transform duration-200 ease-out ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          }`}
       >
         <div className="p-4 flex flex-col gap-6">
           <div className="flex flex-col gap-1 px-1">
@@ -307,11 +289,10 @@ export default function App() {
                   ₹{selectedStock.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
                 <span
-                  className={`font-mono text-mono-sm tabular-nums shrink-0 ${
-                    selectedStock.changePct >= 0
-                      ? 'text-light-bullish dark:text-dark-bullish'
-                      : 'text-light-bearish dark:text-dark-bearish'
-                  }`}
+                  className={`font-mono text-mono-sm tabular-nums shrink-0 ${selectedStock.changePct >= 0
+                    ? 'text-light-bullish dark:text-dark-bullish'
+                    : 'text-light-bearish dark:text-dark-bearish'
+                    }`}
                 >
                   {selectedStock.changePct >= 0 ? '+' : ''}
                   {selectedStock.changePct.toFixed(2)}%
@@ -417,26 +398,6 @@ export default function App() {
                 <span>Open Scanner</span>
               </button>
             )}
-
-            {activePage === 'watchlists' && (
-              <button
-                type="button"
-                onClick={handleCreateWatchlist}
-                className="px-3.5 py-1.5 rounded bg-primary text-on-primary text-label-lg font-label hover:bg-primary/90 cursor-pointer"
-              >
-                + Create Watchlist
-              </button>
-            )}
-
-            {(activePage === 'settings' || activePage === 'indicators') && (
-              <button
-                type="button"
-                onClick={() => notify('Indicator settings saved to localStorage.')}
-                className="px-3.5 py-1.5 rounded bg-primary text-on-primary text-label-lg font-label hover:bg-primary/90 cursor-pointer"
-              >
-                Save Settings
-              </button>
-            )}
           </div>
         </header>
 
@@ -450,43 +411,15 @@ export default function App() {
             onOpenStock={handleOpenStock}
           />
         )}
-        {activePage === 'stocks' && <StocksPage stocks={stocks} onOpenStock={handleOpenStock} />}
         {activePage === 'scanner' && (
           <ScannerPage
             stocks={stocks}
             strategies={strategies}
+            initialCapFilter={scannerCapFilter}
             onOpenStock={handleOpenStock}
             onNavigate={setActivePage}
             onNotify={notify}
           />
-        )}
-        {activePage === 'strategies' && (
-          <StrategiesPage
-            strategies={strategies}
-            onSaveStrategy={handleSaveStrategy}
-            onDeleteStrategy={handleDeleteStrategy}
-            onNotify={notify}
-          />
-        )}
-        {activePage === 'watchlists' && (
-          <WatchlistsPage
-            watchlists={watchlists}
-            stocks={stocks}
-            onTogglePublish={handleTogglePublish}
-            onAddStockToWatchlist={handleAddStockToWatchlist}
-            onRemoveStockFromWatchlist={handleRemoveStockFromWatchlist}
-            onOpenStock={handleOpenStock}
-            onNotify={notify}
-          />
-        )}
-        {activePage === 'published-strategies' && (
-          <PublishedStrategiesPage
-            strategies={strategies}
-            onRunInScanner={() => setActivePage('scanner')}
-          />
-        )}
-        {(activePage === 'settings' || activePage === 'indicators') && (
-          <SettingsPage settings={indicatorSettings} onChangeSettings={setIndicatorSettings} />
         )}
         {activePage === 'user-watchlists' && (
           <UserWatchlistsPage
