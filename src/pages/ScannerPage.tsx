@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PageId, StockItem, Strategy } from '../types';
+import { MARKET_CAP_OPTIONS } from './StocksPage';
+import { MarketCapFilter, PageId, StockItem, Strategy } from '../types';
+import { calculate3MARibbon, calculateEMACross, generateSimulatedOHLC } from '../utils/indicators';
 
 interface ScannerPageProps {
   stocks: StockItem[];
   strategies: Strategy[];
+  initialCapFilter?: MarketCapFilter;
   onOpenStock: (symbol: string) => void;
   onNavigate: (page: PageId) => void;
   onNotify: (msg: string) => void;
@@ -12,36 +15,54 @@ interface ScannerPageProps {
 export default function ScannerPage({
   stocks,
   strategies,
+  initialCapFilter = 'ALL',
   onOpenStock,
   onNavigate,
   onNotify,
 }: ScannerPageProps) {
-  const [exchange, setExchange] = useState('NSE');
-  const [universe, setUniverse] = useState('NIFTY 500');
+  const [capFilter, setCapFilter] = useState<MarketCapFilter>(initialCapFilter);
   const [timeframe, setTimeframe] = useState('1D');
-  const [strategyName, setStrategyName] = useState(
-    strategies[0]?.name ?? 'EMA + Supertrend Bullish Strategy'
-  );
-  const [indicators, setIndicators] = useState('EMA 9, 20, 50 + Supertrend');
+  const [indicators, setIndicators] = useState('All 3 (Supertrend + EMA Cross + 3MA Ribbon)');
   const [filterMode, setFilterMode] = useState<'all' | 'matches'>('all');
   const [isScanning, setIsScanning] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  const universeLimit = universe === 'NIFTY 50' ? 50 : universe === 'NIFTY 500' ? 500 : 5000;
+  const filteredPool = useMemo(() => {
+    return stocks.filter((s) => {
+      if (capFilter === 'EXCL_NANO' && s.marketCapCategory === 'Nano Cap') return false;
+      if (capFilter !== 'ALL' && capFilter !== 'EXCL_NANO' && s.marketCapCategory !== capFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [stocks, capFilter]);
+
+  const universeLimit = filteredPool.length;
 
   const evaluatedRows = useMemo(() => {
-    const pool = stocks.filter((s) => s.exchange === exchange).slice(0, 30);
-    return pool.map((s) => {
-      const emaBullish = s.ema9 > s.ema20 && s.ema20 > s.ema50;
-      const emaSignal = emaBullish ? 'Bullish' : s.changePct < 0 ? 'Bearish' : 'Neutral';
-      const match = emaBullish && s.supertrend === 'BUY';
+    const pool = filteredPool.slice(0, universeLimit).slice(0, 50);
+    return pool.map((s, idx) => {
+      const bars = generateSimulatedOHLC(s.price, 35, idx + 1);
+      const closes = bars.map((b) => b.close);
+      const emaCross = calculateEMACross(closes);
+      const ribbon = calculate3MARibbon(closes, 50, 100, 200);
+      const emaSignal = emaCross.cross01;
+      const match =
+        indicators === 'Supertrend (10, 3)'
+          ? s.supertrend === 'BUY'
+          : indicators === 'EMA Cross (7/21/50/200)'
+          ? emaCross.cross01 === 'Bullish'
+          : indicators === '3MA Alignment Ribbon (50/100/200)'
+          ? ribbon === 'Bullish'
+          : emaCross.cross01 === 'Bullish' && s.supertrend === 'BUY' && ribbon !== 'Bearish';
       return {
         ...s,
         emaSignal,
+        ribbon,
         match,
       };
     });
-  }, [stocks, exchange]);
+  }, [filteredPool, universeLimit, indicators]);
 
   const matchCount = evaluatedRows.filter((r) => r.match).length;
   const visibleRows = filterMode === 'matches' ? evaluatedRows.filter((r) => r.match) : evaluatedRows;
@@ -63,21 +84,19 @@ export default function ScannerPage({
       clearInterval(interval);
       setIsScanning(false);
       setProgress(100);
-      onNotify(`Scan complete: ${matchCount} matching stocks found in ${universe} (Simulated).`);
+      onNotify(`Scan complete: ${matchCount} matching stocks found (Simulated).`);
     }, 1050);
 
     return () => {
       clearInterval(interval);
       clearTimeout(timer);
     };
-  }, [isScanning, matchCount, universe, onNotify]);
+  }, [isScanning, matchCount, onNotify]);
 
   function handleReset() {
-    setExchange('NSE');
-    setUniverse('NIFTY 500');
+    setCapFilter('ALL');
     setTimeframe('1D');
-    setStrategyName(strategies[0]?.name ?? 'EMA + Supertrend Bullish Strategy');
-    setIndicators('EMA 9, 20, 50 + Supertrend');
+    setIndicators('All 3 (Supertrend + EMA Cross + 3MA Ribbon)');
     setFilterMode('all');
     onNotify('Scanner filters reset to defaults.');
   }
@@ -99,35 +118,22 @@ export default function ScannerPage({
 
       {/* Prominent Scanner Configuration Panel */}
       <section className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-lg p-5 flex flex-col gap-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="flex flex-col gap-1">
-            <label htmlFor="exchangeSel" className="text-label-sm font-label text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Exchange
+            <label htmlFor="capSel" className="text-label-sm font-label text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Market Cap Division
             </label>
             <select
-              id="exchangeSel"
-              value={exchange}
-              onChange={(e) => setExchange(e.target.value)}
+              id="capSel"
+              value={capFilter}
+              onChange={(e) => setCapFilter(e.target.value as MarketCapFilter)}
               className="rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-body-sm px-2.5 py-2"
             >
-              <option>NSE</option>
-              <option>BSE</option>
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="universeSel" className="text-label-sm font-label text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Stock Universe
-            </label>
-            <select
-              id="universeSel"
-              value={universe}
-              onChange={(e) => setUniverse(e.target.value)}
-              className="rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-body-sm px-2.5 py-2"
-            >
-              <option>NIFTY 500</option>
-              <option>NIFTY 50</option>
-              <option>All 5,000 Stocks</option>
+              {MARKET_CAP_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -152,24 +158,6 @@ export default function ScannerPage({
           </div>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor="strategySel" className="text-label-sm font-label text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Strategy
-            </label>
-            <select
-              id="strategySel"
-              value={strategyName}
-              onChange={(e) => setStrategyName(e.target.value)}
-              className="rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-body-sm px-2.5 py-2"
-            >
-              {strategies.map((s) => (
-                <option key={s.id} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-1">
             <label htmlFor="indSel" className="text-label-sm font-label text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Indicators
             </label>
@@ -179,8 +167,10 @@ export default function ScannerPage({
               onChange={(e) => setIndicators(e.target.value)}
               className="rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-body-sm px-2.5 py-2"
             >
-              <option>EMA 9, 20, 50 + Supertrend</option>
-              <option>EMA 50, 200</option>
+              <option>All 3 (Supertrend + EMA Cross + 3MA Ribbon)</option>
+              <option>Supertrend (10, 3)</option>
+              <option>EMA Cross (7/21/50/200)</option>
+              <option>3MA Alignment Ribbon (50/100/200)</option>
             </select>
           </div>
         </div>
@@ -226,7 +216,7 @@ export default function ScannerPage({
                 progress_activity
               </span>
               <span className="text-body-sm font-medium">
-                Scanning {exchange} {universe} ({Math.min(universeLimit, Math.round((progress / 100) * universeLimit)).toLocaleString('en-IN')} / {universeLimit.toLocaleString('en-IN')} stocks) · {matchCount} matches found
+                Scanning {capFilter === 'ALL' ? 'All Stocks' : capFilter} ({Math.min(universeLimit, Math.round((progress / 100) * universeLimit)).toLocaleString('en-IN')} / {universeLimit.toLocaleString('en-IN')} stocks) · {matchCount} matches found
               </span>
             </div>
             <span className="text-label-sm font-mono text-primary tabular-nums">
@@ -281,8 +271,9 @@ export default function ScannerPage({
                 <th className="px-4 py-2.5 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Stock</th>
                 <th className="px-4 py-2.5 text-right text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Price</th>
                 <th className="px-4 py-2.5 text-right text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Change</th>
-                <th className="px-4 py-2.5 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">EMA Signal</th>
+                <th className="px-4 py-2.5 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">EMA Cross (7/21)</th>
                 <th className="px-4 py-2.5 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Supertrend</th>
+                <th className="px-4 py-2.5 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">3MA Ribbon</th>
                 <th className="px-4 py-2.5 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Strategy Match</th>
                 <th className="px-4 py-2.5 text-right text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">View Chart</th>
               </tr>
@@ -313,15 +304,13 @@ export default function ScannerPage({
                       {row.changePct.toFixed(2)}%
                     </td>
                     <td
-                      className={`px-4 py-2.5 text-body-sm ${
+                      className={`px-4 py-2.5 text-body-sm font-medium ${
                         row.emaSignal === 'Bullish'
                           ? 'text-light-bullish dark:text-dark-bullish'
-                          : row.emaSignal === 'Bearish'
-                          ? 'text-light-bearish dark:text-dark-bearish'
-                          : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                          : 'text-light-bearish dark:text-dark-bearish'
                       }`}
                     >
-                      {row.emaSignal}
+                      Confirm 1
                     </td>
                     <td
                       className={`px-4 py-2.5 text-body-sm font-medium ${
@@ -330,7 +319,18 @@ export default function ScannerPage({
                           : 'text-light-bearish dark:text-dark-bearish'
                       }`}
                     >
-                      {row.supertrend === 'BUY' ? 'Buy' : 'Sell'}
+                      Confirm 2
+                    </td>
+                    <td
+                      className={`px-4 py-2.5 text-body-sm font-medium ${
+                        row.ribbon === 'Bullish'
+                          ? 'text-light-bullish dark:text-dark-bullish'
+                          : row.ribbon === 'Bearish'
+                          ? 'text-light-bearish dark:text-dark-bearish'
+                          : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                      }`}
+                    >
+                      {row.ribbon === 'Bullish' ? 'Buy' : row.ribbon === 'Bearish' ? 'Sell' : 'Neutral'}
                     </td>
                     <td className="px-4 py-2.5">
                       <span
